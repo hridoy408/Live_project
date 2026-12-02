@@ -15,7 +15,7 @@ import {
   Sun,
   ChevronDown,
 } from 'lucide-react';
-import { STORAGE_KEYS } from './data/constants';
+import { STORAGE_KEYS, USERS } from './data/constants';
 import { createInitialSeedData } from './data/seedData';
 import { computeAllMatches, MATCH_REVIEW_STATUSES, normalizeReviewStatus } from './utils/matching';
 import { loadFromStorage, removeFromStorage, saveToStorage } from './utils/storage';
@@ -59,9 +59,29 @@ function getInitialAppState() {
   return fresh;
 }
 
+function getInitialSession() {
+  const saved = loadFromStorage(STORAGE_KEYS.SESSION, null);
+  if (!saved || typeof saved !== 'object') return null;
+  const matchedUser = USERS.find(
+    (u) => u.username === saved.username && u.role === saved.role
+  );
+  if (!matchedUser) {
+    removeFromStorage(STORAGE_KEYS.SESSION);
+    return null;
+  }
+  return {
+    id: matchedUser.id,
+    username: matchedUser.username,
+    name: matchedUser.name,
+    role: matchedUser.role,
+    title: matchedUser.title,
+    initials: matchedUser.initials,
+  };
+}
+
 export default function App() {
   const [appState, setAppState] = useState(getInitialAppState);
-  const [session, setSession] = useState(() => loadFromStorage(STORAGE_KEYS.SESSION, null));
+  const [session, setSession] = useState(getInitialSession);
   const [theme, setTheme] = useState(() => loadFromStorage(STORAGE_KEYS.THEME, 'light'));
 
   const [activeNav, setActiveNav] = useState('dashboard');
@@ -187,42 +207,46 @@ export default function App() {
 
   const handleAddFound = (formData) => {
     if (!session) return;
-    let newMatchesCount = 0;
-    let newId = '';
+    const seq = appState.nextFoundSeq || appState.foundItems.length + 101;
+    const newId = `FND-${seq}`;
+    const newItem = {
+      id: newId,
+      ...formData,
+      status: 'In Store',
+      submittedBy: session.username,
+      submittedByName: session.name,
+      createdAt: new Date().toISOString(),
+    };
+
+    const nextFoundList = [newItem, ...appState.foundItems];
+    const synced = syncStatusesWithMatches(
+      nextFoundList,
+      appState.lostEnquiries,
+      appState.dismissedPairs,
+      appState.matchMeta
+    );
+    const newMatchesCount = synced.matches.filter((m) => m.foundId === newId).length;
 
     setAppState((prev) => {
-      const seq = prev.nextFoundSeq || prev.foundItems.length + 101;
-      newId = `FND-${seq}`;
-      const newItem = {
-        id: newId,
-        ...formData,
-        status: 'In Store',
-        submittedBy: session.username,
-        submittedByName: session.name,
-        createdAt: new Date().toISOString(),
-      };
-
-      const nextFoundList = [newItem, ...prev.foundItems];
-      const synced = syncStatusesWithMatches(
-        nextFoundList,
+      const prevSeq = prev.nextFoundSeq || prev.foundItems.length + 101;
+      const itemId = `FND-${prevSeq}`;
+      const item = { ...newItem, id: itemId };
+      const nextSynced = syncStatusesWithMatches(
+        [item, ...prev.foundItems],
         prev.lostEnquiries,
         prev.dismissedPairs,
         prev.matchMeta
       );
-
-      newMatchesCount = synced.matches.filter((m) => m.foundId === newId).length;
-
       const logPatch = appendLog(prev, {
         action: 'entry added',
         who: `${session.name} (${session.role === 'admin' ? 'Admin' : 'Driver'})`,
-        what: `Added Found Item ${newId}: ${formData.colour} ${formData.type} on ${formData.route} route`,
+        what: `Added Found Item ${itemId}: ${formData.colour} ${formData.type} on ${formData.route} route`,
       });
-
       return {
         ...prev,
-        foundItems: synced.foundItems,
-        lostEnquiries: synced.lostEnquiries,
-        nextFoundSeq: seq + 1,
+        foundItems: nextSynced.foundItems,
+        lostEnquiries: nextSynced.lostEnquiries,
+        nextFoundSeq: prevSeq + 1,
         ...logPatch,
       };
     });
@@ -247,41 +271,45 @@ export default function App() {
 
   const handleAddLost = (formData) => {
     if (!session || session.role !== 'admin') return;
-    let newMatchesCount = 0;
-    let newId = '';
+    const seq = appState.nextLostSeq || appState.lostEnquiries.length + 201;
+    const newId = `LST-${seq}`;
+    const newEnquiry = {
+      id: newId,
+      ...formData,
+      status: 'Open',
+      createdBy: session.name,
+      createdAt: new Date().toISOString(),
+    };
+
+    const nextLostList = [newEnquiry, ...appState.lostEnquiries];
+    const synced = syncStatusesWithMatches(
+      appState.foundItems,
+      nextLostList,
+      appState.dismissedPairs,
+      appState.matchMeta
+    );
+    const newMatchesCount = synced.matches.filter((m) => m.lostId === newId).length;
 
     setAppState((prev) => {
-      const seq = prev.nextLostSeq || prev.lostEnquiries.length + 201;
-      newId = `LST-${seq}`;
-      const newEnquiry = {
-        id: newId,
-        ...formData,
-        status: 'Open',
-        createdBy: session.name,
-        createdAt: new Date().toISOString(),
-      };
-
-      const nextLostList = [newEnquiry, ...prev.lostEnquiries];
-      const synced = syncStatusesWithMatches(
+      const prevSeq = prev.nextLostSeq || prev.lostEnquiries.length + 201;
+      const enquiryId = `LST-${prevSeq}`;
+      const enquiry = { ...newEnquiry, id: enquiryId };
+      const nextSynced = syncStatusesWithMatches(
         prev.foundItems,
-        nextLostList,
+        [enquiry, ...prev.lostEnquiries],
         prev.dismissedPairs,
         prev.matchMeta
       );
-
-      newMatchesCount = synced.matches.filter((m) => m.lostId === newId).length;
-
       const logPatch = appendLog(prev, {
         action: 'entry added',
         who: `${session.name} (Admin)`,
-        what: `Added Lost Enquiry ${newId}: ${formData.colour} ${formData.type} on ${formData.route} route`,
+        what: `Added Lost Enquiry ${enquiryId}: ${formData.colour} ${formData.type} on ${formData.route} route`,
       });
-
       return {
         ...prev,
-        foundItems: synced.foundItems,
-        lostEnquiries: synced.lostEnquiries,
-        nextLostSeq: seq + 1,
+        foundItems: nextSynced.foundItems,
+        lostEnquiries: nextSynced.lostEnquiries,
+        nextLostSeq: prevSeq + 1,
         ...logPatch,
       };
     });

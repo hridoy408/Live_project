@@ -136,11 +136,7 @@ export function DriverHome({ user, foundItems, onAddFound }) {
                       <span className="form-hint tabular">
                         Found: {formatDisplayDate(item.dateFound)}
                       </span>
-                      {isActive && remaining <= 5 ? (
-                        <RetentionBar dateFound={item.dateFound} status={item.status} />
-                      ) : (
-                        <RetentionBar dateFound={item.dateFound} status={item.status} />
-                      )}
+                      <RetentionBar dateFound={item.dateFound} status={item.status} />
                     </div>
                   </div>
                 );
