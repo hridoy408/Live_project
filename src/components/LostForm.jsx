@@ -3,7 +3,7 @@ import { FilePlus2 } from 'lucide-react';
 import { ITEM_COLOURS, ITEM_TYPES, ROUTES } from '../data/constants';
 import { getNowDateTimeLocal } from '../utils/date';
 
-export function LostForm({ onSubmit, onCancel, submitLabel = 'Save Lost Enquiry' }) {
+export function LostForm({ onSubmit }) {
   const [type, setType] = useState('Bag');
   const [colour, setColour] = useState('Dark');
   const [route, setRoute] = useState('Rangpur');
@@ -17,7 +17,7 @@ export function LostForm({ onSubmit, onCancel, submitLabel = 'Save Lost Enquiry'
     const nextErrors = {};
     if (!dateTimeLost) nextErrors.dateTimeLost = 'Please enter approximate date and time lost.';
     if (!contactNumber.trim() || contactNumber.trim().length < 6) {
-      nextErrors.contactNumber = 'Enter a valid passenger phone number.';
+      nextErrors.contactNumber = 'Enter a valid passenger contact number.';
     }
     if (!description.trim() || description.trim().length < 4) {
       nextErrors.description = 'Enter what the passenger described.';
@@ -98,7 +98,7 @@ export function LostForm({ onSubmit, onCancel, submitLabel = 'Save Lost Enquiry'
 
       <div className="form-field">
         <label className="form-label" htmlFor="lost-datetime">
-          Approx. Date &amp; Time Lost
+          Approx. Time Lost
         </label>
         <input
           id="lost-datetime"
@@ -112,7 +112,7 @@ export function LostForm({ onSubmit, onCancel, submitLabel = 'Save Lost Enquiry'
 
       <div className="form-field full">
         <label className="form-label" htmlFor="lost-contact">
-          Passenger Contact Number
+          Contact Number
         </label>
         <input
           id="lost-contact"
@@ -130,7 +130,7 @@ export function LostForm({ onSubmit, onCancel, submitLabel = 'Save Lost Enquiry'
 
       <div className="form-field full">
         <label className="form-label" htmlFor="lost-desc">
-          Passenger Description
+          Description
         </label>
         <textarea
           id="lost-desc"
@@ -147,16 +147,11 @@ export function LostForm({ onSubmit, onCancel, submitLabel = 'Save Lost Enquiry'
 
       <div
         className="form-field full"
-        style={{ display: 'flex', flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}
+        style={{ display: 'flex', flexDirection: 'row', justifyContent: 'flex-end', marginTop: 4 }}
       >
-        {onCancel && (
-          <button type="button" className="btn btn-secondary btn-lg" onClick={onCancel}>
-            Cancel
-          </button>
-        )}
         <button type="submit" className="btn btn-primary btn-lg">
           <FilePlus2 size={17} />
-          {submitLabel}
+          Save Lost Enquiry
         </button>
       </div>
     </form>

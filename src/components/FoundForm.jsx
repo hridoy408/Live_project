@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Check, PackagePlus } from 'lucide-react';
+import { PackagePlus } from 'lucide-react';
 import { ITEM_COLOURS, ITEM_TYPES, ROUTES } from '../data/constants';
 import { getTodayISO } from '../utils/date';
 
-export function FoundForm({ onSubmit, onCancel, submitLabel = 'Save Found Item' }) {
+export function FoundForm({ onSubmit }) {
   const [type, setType] = useState('Bag');
   const [colour, setColour] = useState('Black');
   const [route, setRoute] = useState('Rangpur');
@@ -93,7 +93,7 @@ export function FoundForm({ onSubmit, onCancel, submitLabel = 'Save Found Item' 
       <div className="form-field">
         <label className="form-label" htmlFor="found-date">
           Date Found
-          <span className="form-hint">Today prefilled</span>
+          <span className="form-hint">Prefilled with today</span>
         </label>
         <input
           id="found-date"
@@ -109,7 +109,7 @@ export function FoundForm({ onSubmit, onCancel, submitLabel = 'Save Found Item' 
       <div className="form-field full">
         <label className="form-label" htmlFor="found-desc">
           Description
-          <span className="form-hint">One quick line from the shift</span>
+          <span className="form-hint">Quick shift note (~10s entry)</span>
         </label>
         <textarea
           id="found-desc"
@@ -126,16 +126,11 @@ export function FoundForm({ onSubmit, onCancel, submitLabel = 'Save Found Item' 
 
       <div
         className="form-field full"
-        style={{ display: 'flex', flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}
+        style={{ display: 'flex', flexDirection: 'row', justifyContent: 'flex-end', marginTop: 4 }}
       >
-        {onCancel && (
-          <button type="button" className="btn btn-secondary btn-lg" onClick={onCancel}>
-            Cancel
-          </button>
-        )}
         <button type="submit" className="btn btn-primary btn-lg">
           <PackagePlus size={17} />
-          {submitLabel}
+          Save Found Item
         </button>
       </div>
     </form>

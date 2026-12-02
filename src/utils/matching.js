@@ -112,22 +112,10 @@ export const SYNONYM_GROUPS = [
 ];
 
 export const COLOUR_GROUPS = [
-  {
-    id: 'dark',
-    terms: ['black', 'dark', 'navy', 'charcoal'],
-  },
-  {
-    id: 'blue',
-    terms: ['blue', 'navy', 'sky blue'],
-  },
-  {
-    id: 'grey',
-    terms: ['grey', 'gray', 'silver', 'ash'],
-  },
-  {
-    id: 'brown',
-    terms: ['brown', 'tan', 'khaki', 'beige', 'leather'],
-  },
+  { id: 'dark', terms: ['black', 'dark', 'navy', 'charcoal'] },
+  { id: 'blue', terms: ['blue', 'navy', 'sky blue'] },
+  { id: 'grey', terms: ['grey', 'gray', 'silver', 'ash'] },
+  { id: 'brown', terms: ['brown', 'tan', 'khaki', 'beige', 'leather'] },
 ];
 
 const STOP_WORDS = new Set([
@@ -195,17 +183,17 @@ export function getPairKey(foundId, lostId) {
 }
 
 /**
- * Compute match score (0-100), human-readable reasons, and highlighted tokens
- * for a single (found, lost) pair. Returns null if ineligible or score < threshold.
+ * FR-4: Compute match score (0-100), reasons, and highlighted tokens for a
+ * single (found, lost) pair. Only compares open reports ("In Store" vs "Open")
+ * and excludes pairs where found time is earlier than lost time.
  */
 export function scorePair(found, lost, options = {}) {
   const threshold = options.threshold ?? DEFAULT_MATCH_THRESHOLD;
 
   if (!found || !lost) return null;
-  if (!['In Store', 'Possible Match'].includes(found.status)) return null;
-  if (!['Open', 'Possible Match'].includes(lost.status)) return null;
+  if (found.status !== 'In Store') return null;
+  if (lost.status !== 'Open') return null;
 
-  // FR-4: Exclude pairs where found date/time is earlier than lost date/time
   if (isFoundEarlierThanLost(found.dateFound, lost.dateTimeLost)) {
     return null;
   }
@@ -218,7 +206,7 @@ export function scorePair(found, lost, options = {}) {
   const foundHighlights = new Set();
   const lostHighlights = new Set();
 
-  // 1. Item Type (max 30 pts)
+  // 1. Item Type & Type Synonyms (max 30 pts)
   const fTypeLower = (found.type || '').toLowerCase();
   const lTypeLower = (lost.type || '').toLowerCase();
   const fTypeGroup = inferTypeGroup(found.type, fDesc);
@@ -235,7 +223,6 @@ export function scorePair(found, lost, options = {}) {
     lTypeLower !== 'other' &&
     fTypeLower !== lTypeLower
   ) {
-    // Concrete mismatched types (e.g. Phone vs Umbrella)
     return null;
   }
 
@@ -271,8 +258,7 @@ export function scorePair(found, lost, options = {}) {
     } else {
       const fFam = getColourFamily(fColour);
       const lFam = getColourFamily(lColour);
-      const sharedFam = fFam.some((id) => lFam.includes(id));
-      if (sharedFam) {
+      if (fFam.some((id) => lFam.includes(id))) {
         score += 17;
         reasons.push(`Colour close: ${fColour} ≈ ${lColour}`);
         if (fDesc.includes(fColour)) foundHighlights.add(fColour);
@@ -281,15 +267,13 @@ export function scorePair(found, lost, options = {}) {
     }
   }
 
-  // 4. Description & Contents Synonyms + Keywords (max 25 pts)
+  // 4. Description Synonyms & Keywords (max 25 pts)
   let descScore = 0;
-  const matchedGroupIds = new Set();
 
   for (const group of SYNONYM_GROUPS) {
     const fTerm = findMatchedTerm(fDesc, group.terms);
     const lTerm = findMatchedTerm(lDesc, group.terms);
     if (fTerm && lTerm) {
-      matchedGroupIds.add(group.id);
       foundHighlights.add(fTerm);
       lostHighlights.add(lTerm);
 
@@ -300,19 +284,15 @@ export function scorePair(found, lost, options = {}) {
             ? `${group.label}: ${fTerm}`
             : `${group.label}: ${fTerm} ≈ ${lTerm}`
         );
+      } else if (fTerm !== lTerm) {
+        descScore += 8;
+        reasons.push(`Synonym: ${fTerm} = ${lTerm}`);
       } else {
-        // Type synonym in description (e.g. backpack ≈ school bag, chhata ≈ umbrella)
-        if (fTerm !== lTerm) {
-          descScore += 8;
-          reasons.push(`Description: ${fTerm} ≈ ${lTerm}`);
-        } else {
-          descScore += 10;
-        }
+        descScore += 10;
       }
     }
   }
 
-  // Additional plain keyword overlap (excluding routes, colours, already-matched synonym tokens)
   const routeSet = new Set(ROUTES.map((r) => r.toLowerCase()));
   const colourSet = new Set([fColour, lColour, 'dark', 'black', 'navy', 'blue', 'red', 'brown', 'grey', 'white', 'green', 'yellow', 'silver']);
   const alreadyHighlighted = new Set(
@@ -360,36 +340,24 @@ export function scorePair(found, lost, options = {}) {
 }
 
 /**
- * Compute all valid match suggestions across current found & lost lists.
- * Respects dismissedPairs ("Not a Match") and attaches any matchMeta (confirmed / needs_info Q&A).
+ * FR-4: Compute all possible match suggestions across open Found Items ("In Store")
+ * and open Lost Enquiries ("Open"). Read-only suggestions; never hands anything over.
  */
-export function computeAllMatches(foundItems, lostEnquiries, dismissedPairs = [], matchMeta = {}, threshold = DEFAULT_MATCH_THRESHOLD) {
-  const dismissedSet = new Set(dismissedPairs);
+export function computeAllMatches(foundItems, lostEnquiries, threshold = DEFAULT_MATCH_THRESHOLD) {
   const matches = [];
 
   for (const lost of lostEnquiries) {
-    if (!['Open', 'Possible Match'].includes(lost.status)) continue;
+    if (lost.status !== 'Open') continue;
     for (const found of foundItems) {
-      if (!['In Store', 'Possible Match'].includes(found.status)) continue;
-      const key = getPairKey(found.id, lost.id);
-      if (dismissedSet.has(key)) continue;
-
+      if (found.status !== 'In Store') continue;
       const result = scorePair(found, lost, { threshold });
       if (result) {
-        const meta = matchMeta[key] || {};
-        matches.push({
-          ...result,
-          reviewStatus: meta.reviewStatus || 'pending', // 'pending' | 'needs_info' | 'confirmed'
-          verificationQA: meta.verificationQA || [],
-          confirmedAt: meta.confirmedAt || null,
-          confirmedBy: meta.confirmedBy || null,
-        });
+        matches.push(result);
       }
     }
   }
 
   matches.sort((a, b) => {
-    // Confirmed ready for handover can stay near top or sort by score
     if (b.score !== a.score) return b.score - a.score;
     return a.foundId.localeCompare(b.foundId);
   });

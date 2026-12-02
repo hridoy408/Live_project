@@ -24,16 +24,3 @@ export function saveToStorage(key, value) {
     return false;
   }
 }
-
-export function removeFromStorage(key) {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) {
-      return false;
-    }
-    window.localStorage.removeItem(key);
-    return true;
-  } catch (err) {
-    console.warn(`[FoundIt] Failed to remove localStorage key "${key}":`, err);
-    return false;
-  }
-}
