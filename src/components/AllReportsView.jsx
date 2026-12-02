@@ -41,9 +41,9 @@ export function AllReportsView({
   const [statusFilter, setStatusFilter] = useState('');
 
   const statusOptions = useMemo(() => {
-    if (kindTab === 'found') return [...FOUND_STATUSES, 'Eligible for disposal'];
+    if (kindTab === 'found') return [...FOUND_STATUSES, 'Expiring soon', 'Eligible for disposal'];
     if (kindTab === 'lost') return LOST_STATUSES;
-    return Array.from(new Set([...FOUND_STATUSES, ...LOST_STATUSES, 'Eligible for disposal']));
+    return Array.from(new Set([...FOUND_STATUSES, ...LOST_STATUSES, 'Expiring soon', 'Eligible for disposal']));
   }, [kindTab]);
 
   const unifiedRows = useMemo(() => {
@@ -101,6 +101,8 @@ export function AllReportsView({
         if (statusFilter) {
           if (statusFilter === 'Eligible for disposal') {
             if (!row.isEligibleDisposal) return false;
+          } else if (statusFilter === 'Expiring soon') {
+            if (!row.isUrgent) return false;
           } else if (row.status !== statusFilter) {
             return false;
           }
@@ -335,7 +337,16 @@ export function AllReportsView({
               </thead>
               <tbody>
                 {unifiedRows.map((row) => (
-                  <tr key={row.id} className={row.isUrgent ? 'row-urgent' : ''}>
+                  <tr
+                    key={row.id}
+                    className={
+                      row.isEligibleDisposal
+                        ? 'row-urgent'
+                        : row.isUrgent
+                          ? 'row-warning'
+                          : ''
+                    }
+                  >
                     <td>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                         <span className="tabular" style={{ fontWeight: 700, fontSize: 13 }}>
@@ -395,8 +406,10 @@ export function AllReportsView({
                     <td>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
                         <StatusPill status={row.status} />
-                        {row.isEligibleDisposal && (
+                        {row.isEligibleDisposal ? (
                           <StatusPill status="Eligible for disposal" />
+                        ) : (
+                          row.isUrgent && <StatusPill status="Expiring soon" />
                         )}
                       </div>
                     </td>
