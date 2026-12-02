@@ -104,7 +104,7 @@ export function RetentionBar({ dateFound, status }) {
           }}
         >
           {isExpired
-            ? 'Eligible for disposal'
+            ? `0 / ${RETENTION_DAYS} days left${remaining < 0 ? ` (${Math.abs(remaining)}d overdue)` : ''}`
             : `${remaining} / ${RETENTION_DAYS} days left`}
         </span>
       </div>

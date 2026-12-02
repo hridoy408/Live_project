@@ -2,13 +2,24 @@ import React from 'react';
 import { PackageCheck, Clock, Shield } from 'lucide-react';
 import { FoundForm } from './FoundForm';
 import { RetentionBar, StatusPill } from './ui/Primitives';
+import { EXPIRING_SOON_DAYS } from '../data/constants';
 import { formatDisplayDate, getDaysRemaining } from '../utils/date';
 
 export function DriverHome({ user, foundItems, onAddFound }) {
   // Driver only sees their own submissions, never matches/lost/handover/logs
   const mySubmissions = foundItems
     .filter((item) => item.submittedBy === user.username)
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    .sort((a, b) => {
+      const aActive = a.status === 'In Store' || a.status === 'Possible Match';
+      const bActive = b.status === 'In Store' || b.status === 'Possible Match';
+      const aRem = getDaysRemaining(a.dateFound);
+      const bRem = getDaysRemaining(b.dateFound);
+      const aUrgent = aActive && aRem <= EXPIRING_SOON_DAYS;
+      const bUrgent = bActive && bRem <= EXPIRING_SOON_DAYS;
+      if (aUrgent !== bUrgent) return aUrgent ? -1 : 1;
+      if (aUrgent && bUrgent) return aRem - bRem;
+      return new Date(b.createdAt) - new Date(a.createdAt);
+    });
 
   return (
     <div className="page-content">
@@ -77,6 +88,12 @@ export function DriverHome({ user, foundItems, onAddFound }) {
                     style={{
                       padding: '14px 20px',
                       borderBottom: '1px solid var(--border)',
+                      background:
+                        isActive && remaining <= 0
+                          ? 'rgba(185, 28, 28, 0.05)'
+                          : isActive && remaining <= EXPIRING_SOON_DAYS
+                            ? 'rgba(180, 83, 9, 0.05)'
+                            : undefined,
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 8,

@@ -745,11 +745,19 @@ button {
 }
 
 .data-table tbody tr.row-urgent {
-  background: rgba(185, 28, 28, 0.04);
+  background: rgba(185, 28, 28, 0.05);
 }
 
 .data-table tbody tr.row-urgent:hover {
-  background: rgba(185, 28, 28, 0.08);
+  background: rgba(185, 28, 28, 0.09);
+}
+
+.data-table tbody tr.row-warning {
+  background: rgba(180, 83, 9, 0.05);
+}
+
+.data-table tbody tr.row-warning:hover {
+  background: rgba(180, 83, 9, 0.09);
 }
 
 /* 30-day progress bar */
